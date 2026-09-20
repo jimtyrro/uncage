@@ -56,7 +56,10 @@ export async function optimizeExtractedCss(outputDir: string, pages: Record<stri
         });
         if (purgeResult[0]) css = purgeResult[0].css;
       }
-      const result = await postcss([cssnano()]).process(css, { from: filePath, to: filePath });
+      // normalizeUrl: false -- confirmed live on linoxa: cssnano's default url() normalization turns
+      // backslash-escaped characters into forward slashes (`image\(3\).webp` -> `image/(3/).webp`),
+      // corrupting any url() the extractor did not already localize into a permanently invalid one.
+      const result = await postcss([cssnano({ preset: ['default', { normalizeUrl: false }] })]).process(css, { from: filePath, to: filePath });
       await fs.writeFile(filePath, result.css);
     } catch (error) {
       console.log(`        Failed to optimize ${file}: ${error instanceof Error ? error.message : String(error)}`);
