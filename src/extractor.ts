@@ -866,6 +866,28 @@ await new Promise(r => setTimeout(r, 300));
   }
 }
 
+/** True for a URL that runs script: browsers ignore case, leading whitespace and tabs or line breaks inside the scheme. */
+const isScriptUrl = (value: string): boolean => /^(?:javascript|vbscript):/i.test(value.replace(/[\u0000-\u0020]/g, ''));
+
+/**
+ * Safe mode: removes what could run script from a page or a fragment of one: inline `<script>` elements (external ones, with a `src`, are
+ * kept for reference), every `on*` attribute, and `javascript:` / `vbscript:` addresses in href, action and formaction (they become "#").
+ * It works on the parsed document rather than on its text, so it does not depend on how the markup happens to be written
+ * (`</script >`, unquoted or unusual attributes, nested look-alike tags).
+ */
+export function stripActiveContent(html: string): string {
+  const $ = cheerio.load(html, null, false);
+  $('script').filter((_, el) => $(el).attr('src') === undefined).remove();
+  $('*').each((_, el) => {
+    if (el.type !== 'tag') return;
+    for (const name of Object.keys(el.attribs)) {
+      if (/^on/i.test(name)) $(el).removeAttr(name);
+      else if (['href', 'action', 'formaction'].includes(name.toLowerCase()) && isScriptUrl(el.attribs[name] ?? '')) $(el).attr(name, '#');
+    }
+  });
+  return $.html();
+}
+
 export function rewriteHtml(html: string, pageUrl: string, assetMap: AssetMap, baseOrigin: string, isSafeMode = false): Result<string, Error> {
   return tryCatch(() => {
     let result = html;
@@ -880,22 +902,15 @@ export function rewriteHtml(html: string, pageUrl: string, assetMap: AssetMap, b
     result = result.replace(/<link[^>]*cdn-cgi[^>]*>/gi, '');
 
     // Safe mode: strip all inline scripts and event handlers (JS is disabled)
-    if (isSafeMode) {
-      // Remove inline scripts (no src attribute) - keep external scripts for reference
-      result = result.replace(/<script\b(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/gi, '');
-      // Remove event handlers (on*)
-      result = result.replace(/\s+on\w+\s*=\s*["'][^"']*["']/gi, '');
-      // Remove javascript: URLs
-      result = result.replace(/(href|action)\s*=\s*["']javascript:[^"']*["']/gi, '$1="#"');
-    }
+    if (isSafeMode) result = stripActiveContent(result);
 
     // Protect inline script contents from blind wholesale URL string replacements.
-    // NOTE: this intentionally uses a naive `</script>` terminator. A literal
-    // `</script>` inside inline JS is invalid HTML and would have already ended
+    // NOTE: this intentionally uses a naive terminator: the first `</script` (any case, optional spaces or attributes before `>`).
+    // A literal `</script>` inside inline JS is invalid HTML and would have already ended
     // the element during the original page load, so well-formed captures never
     // contain that sequence inside script bodies.
     const scriptContents: string[] = [];
-    result = result.replace(/(<script\b[^>]*>)([\s\S]*?)(<\/script>)/gi, (match, openTag, innerContent, closeTag) => {
+    result = result.replace(/(<script\b[^>]*>)([\s\S]*?)(<\/script\b[^>]*>)/gi, (match, openTag, innerContent, closeTag) => {
       if (!innerContent.trim()) return match;
       const placeholder = `__UNCAGE_SCRIPT_CONTENT_${scriptContents.length}__`;
       scriptContents.push(innerContent);

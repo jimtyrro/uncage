@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rewriteHtml, rawFileNameForRoute, globToRegExp, shouldFetchUrl, extractCssReferencedUrls, extractHtmlReferencedUrls } from './extractor.js';
+import { rewriteHtml, rawFileNameForRoute, globToRegExp, shouldFetchUrl, extractCssReferencedUrls, extractHtmlReferencedUrls, stripActiveContent } from './extractor.js';
 
 describe('rewriteHtml asset URL rewriting', () => {
   it('rewrites a query-string URL containing & when HTML-encoded as &amp;', () => {
@@ -199,5 +199,40 @@ describe('shouldFetchUrl', () => {
 
   it('blocklist takes precedence over allowlist', () => {
     expect(shouldFetchUrl('https://cdn.example.com/a.js', ['https://cdn.example.com/*'], ['https://cdn.example.com/a.js'])).toBe(false);
+  });
+});
+
+describe('safe mode: stripActiveContent', () => {
+  it('removes inline scripts however the closing tag is written, but keeps external scripts', () => {
+    expect(stripActiveContent('<p>a</p><script>alert(1)</script ><p>b</p>')).toBe('<p>a</p><p>b</p>');
+    expect(stripActiveContent('<script type="module">x()</SCRIPT\n><i>k</i>')).toBe('<i>k</i>');
+    expect(stripActiveContent('<script src="/a.js"></script><b>k</b>')).toBe('<script src="/a.js"></script><b>k</b>');
+  });
+
+  it('removes on* handlers whatever the quoting or case', () => {
+    const out = stripActiveContent(`<a href="/x" onclick="a()" ONMOUSEOVER=b() onfocus='c()'>t</a><img src=y onerror=z()>`);
+    expect(out).not.toMatch(/on\w+\s*=/i);
+    expect(out).toContain('href="/x"');
+    expect(out).toContain('src="y"');
+  });
+
+  it('neutralises javascript: and vbscript: addresses, including disguised ones', () => {
+    for (const url of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', '  javascript:alert(1)', 'java\tscript:alert(1)', 'vbscript:x']) {
+      const out = stripActiveContent(`<a href="${url}">t</a><form action="${url}"></form>`);
+      expect(out, url).toBe('<a href="#">t</a><form action="#"></form>');
+    }
+    expect(stripActiveContent('<a href="/javascript-guide">t</a>')).toBe('<a href="/javascript-guide">t</a>');
+  });
+
+  it('leaves ordinary markup, fragments included, as it was', () => {
+    const html = '<meta charset="utf-8"><title>T</title><link rel="stylesheet" href="/a.css"><div class="x">hi &amp; bye</div>';
+    expect(stripActiveContent(html)).toBe(html);
+  });
+
+  it('is what rewriteHtml applies in safe mode only', () => {
+    const html = '<a href="javascript:x()" onclick="y()">t</a><script>z()</script>';
+    expect(rewriteHtml(html, 'https://site.com/', {}, 'https://site.com', true)).toEqual({ ok: true, value: '<a href="#">t</a>' });
+    const normal = rewriteHtml(html, 'https://site.com/', {}, 'https://site.com', false);
+    expect(normal.ok && normal.value).toContain('onclick');
   });
 });
