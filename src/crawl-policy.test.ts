@@ -44,6 +44,11 @@ describe('sitemap parsing and discovery', () => {
       .toEqual(['https://example.com/child.xml']);
   });
 
+  it('decodes XML entities once: "&amp;lt;" stays the text "&lt;"', () => {
+    expect(parseSitemapXml('<urlset><url><loc>https://example.com/a?q=&amp;lt;b</loc></url></urlset>').urls)
+      .toEqual([{ url: 'https://example.com/a?q=&lt;b', priority: 0.5 }]);
+  });
+
   it('follows same-origin sitemap indexes, filters robots exclusions, and ignores failed fallbacks', async () => {
     const policy = parseRobotsTxt('User-agent: Uncage\nDisallow: /blocked');
     const bodies = new Map([

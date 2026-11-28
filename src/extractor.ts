@@ -708,7 +708,8 @@ await new Promise(r => setTimeout(r, 300));
         const $ = cheerio.load(html);
         $('a[href]').each((_, el) => {
           const href = $(el).attr('href');
-          if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('javascript:')) return;
+          const scheme = href?.trim().toLowerCase() ?? '';
+          if (!href || scheme.startsWith('#') || scheme.startsWith('mailto:') || scheme.startsWith('tel:') || scheme.startsWith('javascript:') || scheme.startsWith('vbscript:')) return;
 
           try {
             const linkUrl = new URL(href, currentUrl);

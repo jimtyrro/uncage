@@ -79,17 +79,20 @@ export const htmlStrategy: ExporterStrategy = {
         const href = $(el).attr('href');
         if (!href) return;
 
-        const isExternal = 
-          href.startsWith('http://') || 
-          href.startsWith('https://') || 
-          href.startsWith('//') || 
-          href.startsWith('mailto:') || 
-          href.startsWith('tel:') || 
-          href.startsWith('sms:') || 
-          href.startsWith('blob:') || 
-          href.startsWith('data:') || 
-          href.startsWith('javascript:') ||
-          href.startsWith('#');
+        // Schemes are case-insensitive and browsers ignore surrounding whitespace: "JavaScript:" or " javascript:" is the same link.
+        const scheme = href.trim().toLowerCase();
+        const isExternal =
+          scheme.startsWith('http://') ||
+          scheme.startsWith('https://') ||
+          scheme.startsWith('//') ||
+          scheme.startsWith('mailto:') ||
+          scheme.startsWith('tel:') ||
+          scheme.startsWith('sms:') ||
+          scheme.startsWith('blob:') ||
+          scheme.startsWith('data:') ||
+          scheme.startsWith('javascript:') ||
+          scheme.startsWith('vbscript:') ||
+          scheme.startsWith('#');
 
         const isStaticAsset = href.startsWith('/assets/') || Array.from(STATIC_EXTENSIONS).some(ext => href.toLowerCase().split('?')[0]?.endsWith(`.${ext}`));
 
