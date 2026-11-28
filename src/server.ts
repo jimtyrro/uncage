@@ -281,11 +281,14 @@ function openBrowser(url: string): void {
   });
 }
 
+/** A request body the user got wrong: its message is written for them and is safe to send back. Anything else is not. */
+export class OptionsError extends Error {}
+
 function optionalInteger(body: Record<string, unknown>, key: string, minimum: number): number | undefined {
   const value = body[key];
   if (value === undefined || value === null || value === '') return undefined;
   if (typeof value !== 'number' || !Number.isInteger(value) || value < minimum) {
-    throw new Error(`"${key}" must be an integer greater than or equal to ${minimum}`);
+    throw new OptionsError(`"${key}" must be an integer greater than or equal to ${minimum}`);
   }
   return value;
 }
@@ -293,12 +296,12 @@ function optionalInteger(body: Record<string, unknown>, key: string, minimum: nu
 function optionalBoolean(body: Record<string, unknown>, key: string, defaultValue: boolean): boolean {
   const value = body[key];
   if (value === undefined || value === null) return defaultValue;
-  if (typeof value !== 'boolean') throw new Error(`"${key}" must be a boolean`);
+  if (typeof value !== 'boolean') throw new OptionsError(`"${key}" must be a boolean`);
   return value;
 }
 
 export function parseCloneOptions(body: unknown): ExtractorOptions & { purge?: boolean; keepAnalytics?: boolean } {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Request body must be an object');
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new OptionsError('Request body must be an object');
   const input = body as Record<string, unknown>;
   const opts: ExtractorOptions & { purge?: boolean; keepAnalytics?: boolean } = {
     headless: optionalBoolean(input, 'headless', true),
@@ -562,7 +565,8 @@ export async function startWebUI({ port = 8787, hostname = 'localhost' }: WebUIO
         try {
           opts = parseCloneOptions(body);
         } catch (error) {
-          sendJSON(400, { error: error instanceof Error ? error.message : String(error) });
+          if (!(error instanceof OptionsError)) console.error('  ⚠️ Unexpected error while reading clone options:', error);
+          sendJSON(400, { error: error instanceof OptionsError ? error.message : 'Invalid clone options' });
           return;
         }
 
