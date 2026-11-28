@@ -368,17 +368,20 @@ export function nodeToJsx(el: any, $: any, indent = '', currentRoute = '/'): { j
 
     if (tagName === 'a' && lowerKey === 'href') {
       const isDownload = 'download' in rawAttribs;
-      const isExternal = 
-        value.startsWith('http://') || 
-        value.startsWith('https://') || 
-        value.startsWith('//') || 
-        value.startsWith('mailto:') || 
-        value.startsWith('tel:') || 
-        value.startsWith('sms:') || 
-        value.startsWith('blob:') || 
-        value.startsWith('data:') || 
-        value.startsWith('#') || 
-        value.startsWith('javascript:');
+      // Schemes are case-insensitive and browsers ignore surrounding whitespace: "JavaScript:" or " javascript:" is the same link.
+      const scheme = value.trim().toLowerCase();
+      const isExternal =
+        scheme.startsWith('http://') ||
+        scheme.startsWith('https://') ||
+        scheme.startsWith('//') ||
+        scheme.startsWith('mailto:') ||
+        scheme.startsWith('tel:') ||
+        scheme.startsWith('sms:') ||
+        scheme.startsWith('blob:') ||
+        scheme.startsWith('data:') ||
+        scheme.startsWith('#') ||
+        scheme.startsWith('javascript:') ||
+        scheme.startsWith('vbscript:');
 
       // Strip ?query/#fragment before the extension test — cache-busted assets
       // like logo.png?v=2 must still be detected as static assets

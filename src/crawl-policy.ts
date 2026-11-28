@@ -148,7 +148,8 @@ export function canonicalDocumentUrl(input: string): string | null {
 }
 
 function decodeXml(value: string): string {
-  return value.replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;/gi, "'").trim();
+  // "&amp;" last: decoding it first would turn "&amp;lt;" into "&lt;" and then into "<" (decoded twice).
+  return value.replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;/gi, "'").replace(/&amp;/gi, '&').trim();
 }
 
 function extractLoc(block: string): string | null {

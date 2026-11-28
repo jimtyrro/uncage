@@ -163,6 +163,16 @@ describe('parser utilities', () => {
       expect(htmlAttrMap.popovertargetaction).toBeUndefined();
     });
 
+    it('nodeToJsx treats uppercase or space-padded external schemes as external, not as internal Links', () => {
+      for (const href of ['HTTPS://example.com/a', ' https://example.com/a', 'MailTo:me@example.com', 'JavaScript:void(0)', ' vbscript:x']) {
+        const $ = cheerio.load(`<a href="${href}">x</a>`);
+        const res = nodeToJsx($('a')[0], $, '', '/');
+        expect(res.usesLink, href).toBe(false);
+      }
+      const $ = cheerio.load('<a href="/about">x</a>');
+      expect(nodeToJsx($('a')[0], $, '', '/').usesLink).toBe(true);
+    });
+
     it('nodeToJsx leaves fetchpriority lowercase (React 18 does not recognize fetchPriority)', () => {
       const $ = cheerio.load('<link rel="preload" fetchpriority="high" href="/x.css" />');
       const res = nodeToJsx($('link')[0], $, '', '/');
