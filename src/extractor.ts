@@ -625,7 +625,8 @@ await new Promise(r => setTimeout(r, 300));
         $('a[href]').each((_, el) => {
           const href = $(el).attr('href');
           const scheme = href?.trim().toLowerCase() ?? '';
-          if (!href || scheme.startsWith('#') || scheme.startsWith('mailto:') || scheme.startsWith('tel:') || scheme.startsWith('javascript:') || scheme.startsWith('vbscript:')) return;
+          // Links that are not pages to crawl (the origin check below would skip them too; listing them makes that explicit)
+          if (!href || scheme.startsWith('#') || scheme.startsWith('mailto:') || scheme.startsWith('tel:') || scheme.startsWith('sms:') || scheme.startsWith('javascript:') || scheme.startsWith('vbscript:') || scheme.startsWith('data:') || scheme.startsWith('blob:')) return;
 
           try {
             const linkUrl = new URL(href, currentUrl);
