@@ -4,8 +4,34 @@ import cssnano from 'cssnano';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
+// Source sites sometimes ship invalid CSS that browsers silently skip but PostCSS (Astro/Vite builds) rejects.
+// Known case: a stray colon in a transition list, e.g. `transition:color .35s,:background .35s`.
+export function repairCssTypos(text: string): string {
+  return text.replace(/(\btransition(?:-property)?\s*:[^;{}]*?,)\s*:(?=\s*[a-z-]+)/gi, '$1 ');
+}
+
+async function repairTyposInDir(dir: string, pattern: RegExp) {
+  const entries = await fs.readdir(dir, { recursive: true }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return [] as string[];
+    throw error;
+  });
+  for (const entry of entries) {
+    if (!pattern.test(entry)) continue;
+    const file = path.join(dir, entry);
+    const text = await fs.readFile(file, 'utf-8').catch(() => null);
+    if (text === null) continue;
+    const fixed = repairCssTypos(text);
+    if (fixed !== text) {
+      await fs.writeFile(file, fixed);
+      console.log(`  [Optimizer] Repaired invalid CSS in ${entry}`);
+    }
+  }
+}
+
 export async function optimizeExtractedCss(outputDir: string, pages: Record<string, string>, purgeUnused = false) {
   const cssDir = path.join(outputDir, 'public', 'assets', 'css');
+  await repairTyposInDir(cssDir, /\.css$/i);
+  await repairTyposInDir(path.join(outputDir, 'public', 'assets', 'js'), /\.(?:js|mjs|cjs)$/i);
   let files: string[] = [];
   try {
     files = await fs.readdir(cssDir);

@@ -2,7 +2,16 @@ import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
-import { optimizeExtractedCss } from './optimizer.js';
+import { optimizeExtractedCss, repairCssTypos } from './optimizer.js';
+
+describe('CSS typo repair', () => {
+  it('removes the stray colon in transition lists and leaves valid CSS alone', () => {
+    expect(repairCssTypos('a{transition:color .35s,:background .35s,box-shadow .35s}'))
+      .toBe('a{transition:color .35s, background .35s,box-shadow .35s}');
+    const valid = 'a{transition:color .3s,background .3s} b:hover{color:red} c{background:url(x.png)}';
+    expect(repairCssTypos(valid)).toBe(valid);
+  });
+});
 
 describe('CSS optimization', () => {
   it('preserves runtime selectors by default and removes unused ones only when requested', async () => {
