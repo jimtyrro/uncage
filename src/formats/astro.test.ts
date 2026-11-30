@@ -2,7 +2,27 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
-import { astroStrategy, routeToAstroFilename, collapseSelfNestedSplit } from './astro.js';
+import * as cheerio from 'cheerio';
+import { astroStrategy, routeToAstroFilename, collapseSelfNestedSplit, detectPromoWidgetClass } from './astro.js';
+
+describe('detectPromoWidgetClass', () => {
+  it('returns the class of a template promo card (the common ancestor of its links)', () => {
+    const $ = cheerio.load(
+      '<body><div id="main"><div class="framer-promo framer-x1"><a href="https://framer.com/community/marketplace/templates/quadro">Image</a><a href="https://framer.com/community/marketplace/templates/quadro">Get it</a></div><p class="framer-text">a</p></div></body>',
+    );
+    expect(detectPromoWidgetClass($)).toBe('framer-promo');
+  });
+
+  it('does not pick a class that is on many elements: a footer credit link inside text must not delete all text', () => {
+    // The only framer.link anchor is a text link, so its "common ancestor" is the link itself and its first class is
+    // framer-text, which every text element carries. The runtime guard deletes every element with that class.
+    const texts = Array.from({ length: 40 }, (_, i) => `<p class="framer-text">text ${i}</p>`).join('');
+    const $ = cheerio.load(
+      `<body><div id="main">${texts}<a class="framer-text framer-styles-preset-x" href="https://framer.link/author">Author</a></div></body>`,
+    );
+    expect(detectPromoWidgetClass($)).toBeNull();
+  });
+});
 
 describe('Astro format: curly-brace escaping in text content', () => {
   const tmpDirs: string[] = [];

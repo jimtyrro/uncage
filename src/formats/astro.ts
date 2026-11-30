@@ -35,6 +35,18 @@ export function routeToAstroFilename(route: string): string {
  * deleted the entire page on every hydration. `isLayoutRoot` is a second,
  * independent safety net against exactly that failure mode, and applies
  * regardless of which anchor pattern matched.
+ *
+ * Third safety net, `MAX_PROMO_CLASS_USES`: the runtime guard deletes EVERY
+ * element carrying the returned class, on every page load. A promo card is a
+ * single element (a handful at most when the page renders one copy per
+ * breakpoint), so a class shared by many elements cannot be the card. Confirmed
+ * live (quadro): the page's footer credit "Template handcrafted by <author>" is
+ * an <a class="framer-text …" href="https://framer.link/<author>">; with that
+ * single matching anchor the "common ancestor" is the anchor itself, its first
+ * class is `framer-text` (on every text element, 299 on the home page), and
+ * the guard script removed all text, headings, nav labels and buttons the
+ * moment the page loaded, while the saved HTML (and a no-JavaScript view)
+ * looked complete.
  */
 function isLayoutRoot($: cheerio.CheerioAPI, el: any): boolean {
   const node = $(el);
@@ -44,7 +56,9 @@ function isLayoutRoot($: cheerio.CheerioAPI, el: any): boolean {
   return false;
 }
 
-function detectPromoWidgetClass($: cheerio.CheerioAPI): string | null {
+const MAX_PROMO_CLASS_USES = 8;
+
+export function detectPromoWidgetClass($: cheerio.CheerioAPI): string | null {
   const anchors = $('a[href*="framer.com"], a[href*="framer.link"]').filter((_, el) => {
     const href = $(el).attr('href') || '';
     return /framer\.com\/@[^/"']+\/\?tab=marketplace/i.test(href) ||
@@ -74,7 +88,11 @@ function detectPromoWidgetClass($: cheerio.CheerioAPI): string | null {
   if (!target) return null;
   if (isLayoutRoot($, target)) return null;
   const classAttr = $(target as any).attr('class') || '';
-  return classAttr.split(/\s+/).filter(Boolean)[0] || null;
+  const cls = classAttr.split(/\s+/).filter(Boolean)[0];
+  if (!cls) return null;
+  const uses = $('[class]').filter((_, el) => ($(el).attr('class') || '').split(/\s+/).includes(cls)).length;
+  if (uses > MAX_PROMO_CLASS_USES) return null;
+  return cls;
 }
 
 /**
